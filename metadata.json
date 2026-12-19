@@ -1,0 +1,6 @@
+{
+  "name": "Sado Studio",
+  "description": "AI-siz matnni ovozga aylantirish, shaxsiy ovoz nusxalash, 100 ta audio tahrirlash vositasi, 50 ta tiniq filtr, videodan audio ajratish va 500 ta matn animatsiyali slayd video yaratish studiyasi.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
