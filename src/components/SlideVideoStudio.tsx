@@ -5,6 +5,7 @@ import {
   Copy,
   Crosshair,
   Download,
+  Heart,
   ImagePlus,
   Music,
   Play,
@@ -43,6 +44,7 @@ import {
   TextLayer,
   VideoAspectRatio,
 } from '../types/studio';
+import { AnimationLivePreview } from './AnimationLivePreview';
 import { BackgroundCutoutModal } from './BackgroundCutoutModal';
 
 interface SlideVideoStudioProps {
@@ -112,6 +114,7 @@ export function SlideVideoStudio({
   const [selectedSlideIdx, setSelectedSlideIdx] = useState(0);
   const [rightTab, setRightTab] = useState<'text' | 'shape' | 'bg' | 'sfx'>('text');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [liveMotion, setLiveMotion] = useState(true);
   const [playTimeSec, setPlayTimeSec] = useState(0.85);
   const [showGuides, setShowGuides] = useState(false);
 
@@ -125,11 +128,21 @@ export function SlideVideoStudio({
   const [cutoutMode, setCutoutMode] = useState<'background' | 'overlay'>('background');
   const [cutoutSeedUrl, setCutoutSeedUrl] = useState('');
 
-  // Filters for 500 text animations
+  // Filters & live preview state for 500 text animations
   const [animSearch, setAnimSearch] = useState('');
   const [selectedStyleId, setSelectedStyleId] = useState<string>('all');
   const [selectedMotionId, setSelectedMotionId] = useState<string>('all');
+  const [motionCategory, setMotionCategory] = useState<string>('Barchasi');
+  const [hoveredAnimId, setHoveredAnimId] = useState<string | null>(null);
   const [visibleAnimCount, setVisibleAnimCount] = useState(60);
+  const [favoriteAnimIds, setFavoriteAnimIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('sado_fav_anims_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Filters for 100 SFX
   const [sfxSearch, setSfxSearch] = useState('');
@@ -239,6 +252,52 @@ export function SlideVideoStudio({
         : null
     );
   }, [slides, playTimeSec, aspect, isPlaying, selectedLayer, editingTextId, showGuides]);
+
+  // Live auto-looping ambient stage motion so the slide video feels continuously alive
+  useEffect(() => {
+    if (!liveMotion || isPlaying || editingTextId || dragStateRef.current) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const slideDur = Math.max(2, activeSlide?.durationSec || 4);
+    let animId = 0;
+    const startWall = performance.now();
+
+    const loopFrame = () => {
+      if (dragStateRef.current) return;
+      const c = canvasRef.current;
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+
+      const tLoop = ((performance.now() - startWall) / 1000) % slideDur;
+      const simTime = slideStartSec + Math.min(slideDur - 0.05, tLoop);
+      const level = 0.25 + Math.abs(Math.sin(tLoop * 5.2)) * 0.55;
+
+      renderSlideFrame(
+        ctx,
+        c.width,
+        c.height,
+        slides,
+        simTime,
+        level,
+        selectedLayer || showGuides
+          ? {
+              type: selectedLayer?.type || 'text',
+              id: selectedLayer?.id || '',
+              editingTextId: null,
+              showGuides,
+            }
+          : null
+      );
+      animId = requestAnimationFrame(loopFrame);
+    };
+
+    animId = requestAnimationFrame(loopFrame);
+    return () => cancelAnimationFrame(animId);
+  }, [liveMotion, isPlaying, editingTextId, slides, slideStartSec, activeSlide?.durationSec, selectedLayer, showGuides, aspect]);
 
   useEffect(() => {
     if (editingTextId && inlineInputRef.current) {
@@ -433,6 +492,7 @@ export function SlideVideoStudio({
     const hit = findLayerAtNormalized(nx, ny);
     setSelectedLayer(hit);
     if (!hit) return;
+    setLiveMotion(false);
 
     let origX = 0.5;
     let origY = 0.5;
@@ -731,15 +791,42 @@ export function SlideVideoStudio({
     }
   };
 
+  const toggleFavoriteAnim = (id: string) => {
+    setFavoriteAnimIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
+      try {
+        localStorage.setItem('sado_fav_anims_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const applyAnimationPreset = (preset: (typeof TEXT_ANIMATIONS)[number]) => {
+    if (activeTextLayer) {
+      updateTextLayer(activeTextLayer.id, { textAnimationId: preset.id });
+    } else {
+      updateActiveSlide({ textAnimationId: preset.id });
+    }
+    setPlayTimeSec(slideStartSec + 0.15);
+    setLiveMotion(true);
+  };
+
   const filteredAnimations = useMemo(() => {
     const q = animSearch.trim().toLowerCase();
     return TEXT_ANIMATIONS.filter((a) => {
+      const favOk = motionCategory !== 'Sevimlilar' || favoriteAnimIds.includes(a.id);
+      const catOk =
+        motionCategory === 'Barchasi' ||
+        motionCategory === 'Sevimlilar' ||
+        a.motion.category === motionCategory;
       const sOk = selectedStyleId === 'all' || a.styleId === selectedStyleId;
       const mOk = selectedMotionId === 'all' || a.motionId === selectedMotionId;
       const qOk = !q || a.searchKey.includes(q);
-      return sOk && mOk && qOk;
+      return favOk && catOk && sOk && mOk && qOk;
     });
-  }, [animSearch, selectedStyleId, selectedMotionId]);
+  }, [animSearch, selectedStyleId, selectedMotionId, motionCategory, favoriteAnimIds]);
 
   const filteredSfx = useMemo(() => {
     const q = sfxSearch.trim().toLowerCase();
@@ -803,7 +890,7 @@ export function SlideVideoStudio({
         </div>
 
         {/* Interactive Stage + Floating Tool Strip */}
-        <div className="bg-[#0D1014] border border-[#222730] rounded-2xl p-4 shadow-2xl">
+        <div className="studio-panel rounded-2xl p-4 shadow-2xl">
           {/* Quick Canvas Action Bar */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#1A1F28]">
             <div className="flex flex-wrap items-center gap-2">
@@ -848,23 +935,37 @@ export function SlideVideoStudio({
                 Rasm stiker
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowGuides((g) => !g)}
-              className={`h-8 px-2.5 rounded-lg text-xs flex items-center gap-1 border transition-colors ${
-                showGuides
-                  ? 'bg-[#F59E0B]/15 border-[#F59E0B]/50 text-[#FBBF24]'
-                  : 'bg-[#191D24] border-[#2A313D] text-[#8F98A6] hover:text-white'
-              }`}
-              title="Markaz chiziqlari"
-            >
-              <Crosshair className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLiveMotion((m) => !m)}
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                  liveMotion
+                    ? 'bg-[#F59E0B]/18 border-[#F59E0B]/55 text-[#FCD34D]'
+                    : 'bg-[#191D24] border-[#2A313D] text-[#8F98A6] hover:text-white'
+                }`}
+                title="Jonli avtomatik harakat"
+              >
+                {liveMotion ? 'Jonli harakat: Yoqilgan' : 'Jonli harakat'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGuides((g) => !g)}
+                className={`h-8 px-2.5 rounded-lg text-xs flex items-center gap-1 border transition-colors ${
+                  showGuides
+                    ? 'bg-[#F59E0B]/15 border-[#F59E0B]/50 text-[#FBBF24]'
+                    : 'bg-[#191D24] border-[#2A313D] text-[#8F98A6] hover:text-white'
+                }`}
+                title="Markaz chiziqlari"
+              >
+                <Crosshair className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
-          {/* Canvas Wrapper with Inline Double-Click Text Editor Overlay */}
-          <div className="flex items-center justify-center relative">
-            <div ref={stageContainerRef} className="relative inline-block max-w-full">
+          {/* Canvas Wrapper with Inline Double-Click Text Editor Overlay & Breathing Aura */}
+          <div className="flex items-center justify-center relative py-1">
+            <div ref={stageContainerRef} className="relative inline-block max-w-full rounded-xl studio-stage-aura">
               <canvas
                 ref={canvasRef}
                 width={stageDim.w}
@@ -874,7 +975,7 @@ export function SlideVideoStudio({
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={handleCanvasMouseUp}
                 onDoubleClick={handleCanvasDoubleClick}
-                className={`${stageDim.cls} rounded-xl shadow-2xl bg-black block cursor-move select-none`}
+                className={`${stageDim.cls} rounded-xl bg-black block cursor-move select-none`}
               />
 
               {/* Direct Inline Double-Click Text Input right over the Video! */}
@@ -948,6 +1049,7 @@ export function SlideVideoStudio({
                 value={playTimeSec}
                 onChange={(e) => {
                   stopPreview();
+                  setLiveMotion(false);
                   setPlayTimeSec(Number(e.target.value));
                 }}
                 className="studio-slider w-full"
@@ -966,7 +1068,7 @@ export function SlideVideoStudio({
         </div>
 
         {/* Attached Voiceover Strip */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="studio-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs min-w-0">
             <Music className="w-4 h-4 text-[#F59E0B] shrink-0" />
             <span className="font-medium text-[#E8EAED] truncate">
@@ -997,7 +1099,7 @@ export function SlideVideoStudio({
         </div>
 
         {/* Slide Strip Timeline */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4">
+        <div className="studio-panel rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="text-xs font-semibold text-[#C9D1DC]">
               Slaydlar ({slides.length} ta · {totalDurationSec.toFixed(1)}s)
@@ -1109,7 +1211,7 @@ export function SlideVideoStudio({
       </div>
 
       {/* Right Column: 4 Pro Studio Tabs (Matn 500 | Shakl 12 | Fon & Kesish | SFX 100) */}
-      <aside className="bg-[#12151A] border border-[#222730] rounded-2xl flex flex-col max-h-[calc(100vh-110px)] xl:sticky xl:top-20 overflow-hidden shadow-xl">
+      <aside className="studio-panel rounded-2xl flex flex-col max-h-[calc(100vh-110px)] xl:sticky xl:top-20 overflow-hidden shadow-xl">
         <div className="p-2 border-b border-[#222730] grid grid-cols-4 gap-1 bg-[#0F1216]">
           <button
             type="button"
@@ -1156,7 +1258,7 @@ export function SlideVideoStudio({
         {/* MATN (FREEFORM LAYERS + 500 ANIMATIONS) */}
         {rightTab === 'text' && activeSlide && (
           <div className="flex flex-col min-h-0 flex-1">
-            <div className="p-3.5 border-b border-[#222730] space-y-2.5 overflow-y-auto max-h-[54%]">
+            <div className="p-3 border-b border-[#222730] space-y-2 overflow-y-auto max-h-[42%] shrink-0">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-[#C9D1DC]">
                   Matn qatlamlari ({textLayers.length})
@@ -1263,22 +1365,39 @@ export function SlideVideoStudio({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="text-[#8F98A6]">Maxsus rang</span>
-                    <div className="flex items-center gap-2">
+                  <div className="grid grid-cols-[1fr_auto] gap-2.5 items-center">
+                    <div>
+                      <div className="flex justify-between text-[11px] text-[#8F98A6] mb-1">
+                        <span>Animatsiya tezligi</span>
+                        <span className="font-mono-tabular">{(activeTextLayer.animSpeed || 1).toFixed(2)}×</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={2.0}
+                        step={0.05}
+                        value={activeTextLayer.animSpeed || 1}
+                        onChange={(e) =>
+                          updateTextLayer(activeTextLayer.id, { animSpeed: Number(e.target.value) })
+                        }
+                        className="studio-slider w-full"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-3">
                       <input
                         type="color"
                         value={activeTextLayer.colorOverride || '#FFFFFF'}
                         onChange={(e) =>
                           updateTextLayer(activeTextLayer.id, { colorOverride: e.target.value })
                         }
+                        title="Maxsus matn rangi"
                         className="w-7 h-7 rounded bg-transparent border border-[#2A313D] cursor-pointer"
                       />
                       {activeTextLayer.colorOverride && (
                         <button
                           type="button"
                           onClick={() => updateTextLayer(activeTextLayer.id, { colorOverride: undefined })}
-                          className="text-[#8F98A6] hover:text-white"
+                          className="text-[10px] text-[#8F98A6] hover:text-white"
                         >
                           Asl
                         </button>
@@ -1312,13 +1431,32 @@ export function SlideVideoStudio({
                   }}
                   className="h-8 px-2 bg-[#0D1014] border border-[#222730] rounded text-[11px] text-[#E8EAED]"
                 >
-                  <option value="all">20 harakat</option>
+                  <option value="all">25 harakat</option>
                   {MOTION_ENGINES.map((mt) => (
                     <option key={mt.id} value={mt.id}>
                       {mt.name}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="flex gap-1 overflow-x-auto pb-0.5">
+                {['Barchasi', 'Kino', "Paydo bo'lish", 'Zarb', "To'lqin", '3D va Kesish', 'Kinetik', 'Sevimlilar'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setMotionCategory(cat);
+                      setVisibleAnimCount(60);
+                    }}
+                    className={`px-2 py-1 text-[10px] font-medium rounded whitespace-nowrap shrink-0 transition-colors ${
+                      motionCategory === cat
+                        ? 'bg-[#F59E0B] text-[#090A0C]'
+                        : 'bg-white/[0.04] text-[#9BA3B0] hover:text-white'
+                    }`}
+                  >
+                    {cat === 'Sevimlilar' ? `Sevimli (${favoriteAnimIds.length})` : cat}
+                  </button>
+                ))}
               </div>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-[#6E7787] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1330,57 +1468,140 @@ export function SlideVideoStudio({
                   className="w-full h-8 pl-8 pr-3 bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg text-[11px] text-[#E8EAED]"
                 />
               </div>
-              <p className="text-[11px] text-[#8F98A6] truncate">
-                Faol: <span className="text-[#F59E0B] font-medium">#{activePreset.index} {activePreset.name}</span>
-              </p>
             </div>
 
-            {/* 500 Animations List */}
-            <div className="overflow-y-auto p-2 divide-y divide-[#1A1F27] flex-1">
-              {filteredAnimations.slice(0, visibleAnimCount).map((preset) => {
-                const selected = activeTextLayer?.textAnimationId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
-                      if (activeTextLayer) {
-                        updateTextLayer(activeTextLayer.id, { textAnimationId: preset.id });
-                      } else {
-                        updateActiveSlide({ textAnimationId: preset.id });
-                      }
-                      setPlayTimeSec(slideStartSec + 0.45);
-                    }}
-                    className={`w-full px-3 py-2 text-left rounded-lg transition-colors flex items-center justify-between gap-2 ${
-                      selected ? 'bg-[#F59E0B]/15' : 'hover:bg-[#191D24]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span
-                        className="block text-xs font-semibold truncate"
-                        style={{
-                          fontFamily: preset.style.fontFamily,
-                          color: selected ? '#FBBF24' : preset.style.primaryColor,
+            {/* Pinned Real-Engine Live Preview Monitor */}
+            <AnimationLivePreview
+              preset={(hoveredAnimId ? TEXT_ANIMATION_MAP.get(hoveredAnimId) : null) || activePreset}
+              sampleText={activeTextLayer?.text || activeSlide?.title || 'Sado Studio'}
+              animSpeed={activeTextLayer?.animSpeed || 1}
+              isApplied={((hoveredAnimId || activePreset.id) === activeTextLayer?.textAnimationId)}
+              isHovered={Boolean(hoveredAnimId)}
+              isFavorite={favoriteAnimIds.includes(hoveredAnimId || activePreset.id)}
+              onToggleFavorite={toggleFavoriteAnim}
+              onApply={applyAnimationPreset}
+            />
+
+            {/* 500 Animations Visual Gallery */}
+            <div className="overflow-y-auto p-2.5 flex-1">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span className="text-[10px] font-medium text-[#8F98A6] tabular-nums">
+                  {filteredAnimations.length} ta topildi
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pool = filteredAnimations.length > 0 ? filteredAnimations : TEXT_ANIMATIONS;
+                    const pick = pool[Math.floor(Math.random() * pool.length)];
+                    applyAnimationPreset(pick);
+                    onNotify(`#${pick.index} ${pick.name} qo‘llandi!`);
+                  }}
+                  className="h-7 px-3 rounded-lg bg-white/[0.05] hover:bg-[#F59E0B]/20 border border-white/[0.08] hover:border-[#F59E0B]/50 text-[10px] font-semibold text-[#FCD34D] transition-all whitespace-nowrap"
+                >
+                  Tasodifiy tanlash
+                </button>
+              </div>
+
+              {filteredAnimations.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#7E8796]">
+                  Mos animatsiya topilmadi. Filtrni tozalab ko‘ring.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {filteredAnimations.slice(0, visibleAnimCount).map((preset) => {
+                    const selected = activeTextLayer?.textAnimationId === preset.id;
+                    const isFav = favoriteAnimIds.includes(preset.id);
+                    const st = preset.style;
+                    const isGrad = st.fillType === 'gradient' || st.fillType === 'metallic';
+                    const isOutline = st.fillType === 'outline';
+                    const isHighlight = st.fillType === 'highlight';
+                    const isNeon = st.fillType === 'neon';
+
+                    return (
+                      <div
+                        key={preset.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => applyAnimationPreset(preset)}
+                        onMouseEnter={() => setHoveredAnimId(preset.id)}
+                        onMouseLeave={() => setHoveredAnimId(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            applyAnimationPreset(preset);
+                          }
                         }}
+                        className={`studio-anim-card relative rounded-xl p-2.5 text-left border flex flex-col justify-between min-h-[78px] cursor-pointer ${
+                          selected
+                            ? 'bg-[#F59E0B]/14 border-[#F59E0B] shadow-[0_0_18px_-6px_rgba(245,158,11,0.65)]'
+                            : 'bg-[#0B0E14]/90 border-white/[0.07]'
+                        }`}
                       >
-                        {preset.style.name}
-                      </span>
-                      <span className="block text-[11px] text-[#8F98A6] truncate">
-                        {preset.motion.name} · {preset.motion.category}
-                      </span>
-                    </div>
-                    <span className="font-mono-tabular text-[10px] text-[#6E7787] shrink-0">
-                      #{String(preset.index).padStart(3, '0')}
-                    </span>
-                  </button>
-                );
-              })}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavoriteAnim(preset.id);
+                          }}
+                          className={`absolute top-1.5 right-1.5 p-0.5 rounded transition-colors ${
+                            isFav ? 'text-[#FCD34D]' : 'text-[#5F6878] hover:text-white'
+                          }`}
+                          title="Sevimlilarga qo‘shish"
+                        >
+                          <Heart className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
+                        </button>
+
+                        <div className="flex items-center justify-center h-9 w-full overflow-hidden">
+                          <span
+                            className={`inline-block text-sm leading-none truncate px-1.5 py-0.5 rounded anim-mode-${preset.motion.mode}`}
+                            style={{
+                              animationDelay: `${((preset.index % 10) * -0.24).toFixed(2)}s`,
+                              fontFamily: st.fontFamily,
+                              fontWeight: st.fontWeight,
+                              fontStyle: st.fontStyle,
+                              textTransform: st.uppercase ? 'uppercase' : 'none',
+                              background: isHighlight
+                                ? st.bgFill
+                                : isGrad
+                                  ? `linear-gradient(180deg, ${st.primaryColor}, ${st.secondaryColor})`
+                                  : undefined,
+                              WebkitBackgroundClip: isGrad ? 'text' : undefined,
+                              backgroundClip: isGrad ? 'text' : undefined,
+                              color: isGrad
+                                ? 'transparent'
+                                : isOutline
+                                  ? 'rgba(255,255,255,0.08)'
+                                  : st.primaryColor,
+                              WebkitTextStroke:
+                                isOutline && st.strokeColor ? `1px ${st.strokeColor}` : undefined,
+                              textShadow: isNeon ? `0 0 10px ${st.secondaryColor}` : undefined,
+                            }}
+                          >
+                            Sado
+                          </span>
+                        </div>
+                        <div className="mt-1 pt-1 border-t border-white/[0.05]">
+                          <p className="text-[10px] font-semibold text-[#E2E8F0] truncate">
+                            {st.name}
+                          </p>
+                          <div className="flex items-center justify-between gap-1 text-[10px] text-[#7E8796]">
+                            <span className="truncate">{preset.motion.name}</span>
+                            <span className="font-mono-tabular shrink-0">
+                              {String(preset.index).padStart(3, '0')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {filteredAnimations.length > visibleAnimCount && (
                 <button
                   type="button"
                   onClick={() => setVisibleAnimCount((c) => c + 100)}
-                  className="w-full py-3 text-xs font-medium text-[#F59E0B] hover:text-[#FBBF24]"
+                  className="w-full mt-2.5 py-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-[#FCD34D] transition-colors"
                 >
                   Yana yuklash ({filteredAnimations.length - visibleAnimCount} ta qoldi)
                 </button>

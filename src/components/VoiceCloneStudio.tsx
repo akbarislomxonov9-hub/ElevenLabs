@@ -271,7 +271,7 @@ export function VoiceCloneStudio({
         </div>
 
         {/* Script Tabs */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl p-5">
+        <div className="studio-panel rounded-2xl p-5">
           <div className="flex flex-wrap gap-1.5 mb-4">
             {CALIBRATION_SCRIPTS.map((sc, idx) => {
               const done = completedScripts.includes(sc.id);
@@ -298,7 +298,7 @@ export function VoiceCloneStudio({
             {activeScript.purpose} · {activeScript.durationHint}
           </p>
 
-          <div className="mt-4 p-5 bg-[#0D1014] border border-[#222730] rounded-lg">
+          <div className="mt-4 p-5 studio-well rounded-xl">
             <p className="text-lg leading-9 text-[#F3F4F6] font-medium tracking-wide">
               “{activeScript.text}”
             </p>
@@ -378,7 +378,7 @@ export function VoiceCloneStudio({
 
         {/* Measured Acoustic Analysis & Save */}
         {lastAnalysis && (
-          <div className="bg-[#12151A] border border-[#222730] rounded-xl p-5">
+          <div className="studio-panel rounded-2xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
               <div>
                 <h3 className="text-base font-semibold text-[#F3F4F6]">O‘lchangan Ovoz Ko‘rsatkichlari</h3>
@@ -395,7 +395,7 @@ export function VoiceCloneStudio({
                 <button
                   type="button"
                   onClick={handleSaveProfile}
-                  className="h-9 px-4 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+                  className="h-9 px-4 rounded-xl studio-btn-primary text-xs font-bold whitespace-nowrap shrink-0"
                 >
                   Profilni saqlash
                 </button>
@@ -454,7 +454,7 @@ export function VoiceCloneStudio({
       </div>
 
       {/* Right Column: Saved Voice Profiles */}
-      <aside className="bg-[#12151A] border border-[#222730] rounded-xl p-4 h-fit">
+      <aside className="studio-panel rounded-2xl p-4 h-fit">
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#222730]">
           <h2 className="text-sm font-semibold text-[#F3F4F6]">Saqlangan Profillar</h2>
           <span className="text-xs font-mono-tabular text-[#8F98A6]">{voiceProfiles.length} ta</span>

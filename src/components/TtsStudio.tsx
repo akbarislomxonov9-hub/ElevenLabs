@@ -261,25 +261,41 @@ export function TtsStudio({
         </div>
 
         {/* Script Editor */}
-        <div className="relative bg-[#12151A] border border-[#222730] rounded-xl p-4">
+        <div className="relative studio-panel rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1D222B]">
             <span className="text-xs font-medium text-[#C9D1DC]">Ssenariy matni</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  onScriptChange(
-                    "[xursand] Assalomu alaykum aziz do'stlar! [sirli] Bugun sizlarga ajoyib bir hikoyani aytib bermoqchiman. [dramatik] O'sha tun hamma narsa kutilmaganda o'zgardi... [asabiy] Nega hech kim menga vaqtida aytmadi?! [xotirjam] Xavotir olmang, hammasi joyida. [qahramonona] Biz albatta maqsadimizga erishamiz!"
-                  )
-                }
-                className="px-2.5 py-1.5 text-xs font-medium text-[#C9D1DC] hover:text-white bg-[#191D24] hover:bg-[#222730] rounded-md transition-colors whitespace-nowrap shrink-0"
-              >
-                Namuna qo‘yish
-              </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                {
+                  label: 'Hikoya',
+                  text: "[sirli] Qadimiy Samarqand tuni juda sokin edi... [pichirlab] Eshik ortidan qadam tovushi eshitildi. [hayron] Kim bo'lishi mumkin? [xotirjam] Bu shunchaki tonggi shabada ekan.",
+                },
+                {
+                  label: 'Reklama',
+                  text: "[reklama] Diqqat! Faqat bugun barcha xizmatlarga maxsus imkoniyat! [xursand] Sifat, tezlik va qulay narx — barchasi bir joyda. [motivatsion] Hoziroq boshlang!",
+                },
+                {
+                  label: 'Yangilik',
+                  text: "[yangilik] Assalomu alaykum, asosiy xabarlar bilan tanishtiramiz. [rasmiy] Bugun poytaxtda yangi texnologiya studiyasi o'z faoliyatini boshladi. [ishonchli] Loyiha yoshlar uchun katta imkoniyatlar yaratadi.",
+                },
+                {
+                  label: 'Motivatsiya',
+                  text: "[chuqur] Har bir buyuk natija bitta qat'iy qarordan boshlanadi. [urg'uli] Bugun to'xtamang! [qahramonona] Siz o'ylaganingizdan ham kuchliroqsiz!",
+                },
+              ].map((pr) => (
+                <button
+                  key={pr.label}
+                  type="button"
+                  onClick={() => onScriptChange(pr.text)}
+                  className="px-2.5 py-1.5 text-xs font-medium text-[#C9D1DC] hover:text-[#FCD34D] bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  {pr.label}
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={() => onScriptChange('')}
-                className="px-2.5 py-1.5 text-xs font-medium text-[#8F98A6] hover:text-[#EF4444] bg-[#191D24] hover:bg-[#222730] rounded-md transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#8F98A6] hover:text-[#EF4444] bg-white/[0.04] hover:bg-white/[0.09] rounded-lg transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Tozalash
@@ -301,7 +317,7 @@ export function TtsStudio({
               onKeyDown={handleTextareaKeyDown}
               rows={8}
               placeholder="Masalan: [xursand] Bugun juda zo'r kun! [pichirlab] Buni hech kimga aytmang..."
-              className="w-full resize-y bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg p-4 text-[15px] leading-7 text-[#F3F4F6] placeholder:text-[#555E6D]"
+              className="w-full resize-y studio-well rounded-xl focus:border-[#F59E0B] focus:outline-none p-4 text-[15px] leading-7 text-[#F3F4F6] placeholder:text-[#555E6D]"
             />
 
             {/* Smart [tag] Autocomplete Dropdown */}
@@ -363,7 +379,7 @@ export function TtsStudio({
                 <select
                   value={selectedVoiceURI}
                   onChange={(e) => setSelectedVoiceURI(e.target.value)}
-                  className="w-full h-10 px-3 bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg text-sm text-[#E8EAED]"
+                  className="w-full h-10 px-3 studio-well rounded-xl focus:border-[#F59E0B] focus:outline-none text-sm text-[#E8EAED]"
                 >
                   {browserVoices.length === 0 ? (
                     <option value="">Tizim ovozi (Avtomatik)</option>
@@ -384,7 +400,7 @@ export function TtsStudio({
                 <select
                   value={activeVoiceProfileId || ''}
                   onChange={(e) => onSelectVoiceProfile(e.target.value || null)}
-                  className="w-full h-10 px-3 bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg text-sm text-[#E8EAED]"
+                  className="w-full h-10 px-3 studio-well rounded-xl focus:border-[#F59E0B] focus:outline-none text-sm text-[#E8EAED]"
                 >
                   <option value="">Standart ohang (Profilsiz)</option>
                   {voiceProfiles.map((p) => (
@@ -451,7 +467,7 @@ export function TtsStudio({
               <button
                 type="button"
                 onClick={handlePlay}
-                className="h-10 px-5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] font-semibold text-sm flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                className="h-10 px-5 rounded-xl studio-btn-primary text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 <Play className="w-4 h-4 fill-current" />
                 Ovozda o‘qish
@@ -471,7 +487,7 @@ export function TtsStudio({
               type="button"
               disabled={isRendering}
               onClick={() => handleExportTo('editor')}
-              className="h-10 px-4 rounded-lg bg-[#191D24] hover:bg-[#222730] border border-[#2A313D] text-sm font-medium text-[#E8EAED] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="h-10 px-4 rounded-xl studio-btn-ghost text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <Wand2 className="w-4 h-4 text-[#F59E0B]" />
               Audio Tahrirga yuborish
@@ -481,7 +497,7 @@ export function TtsStudio({
               type="button"
               disabled={isRendering}
               onClick={() => handleExportTo('video')}
-              className="h-10 px-4 rounded-lg bg-[#191D24] hover:bg-[#222730] border border-[#2A313D] text-sm font-medium text-[#E8EAED] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="h-10 px-4 rounded-xl studio-btn-ghost text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <ArrowRight className="w-4 h-4 text-[#F59E0B]" />
               Slayd Videoga qo‘yish
@@ -491,7 +507,7 @@ export function TtsStudio({
               type="button"
               disabled={isRendering}
               onClick={() => handleExportTo('wav')}
-              className="h-10 px-4 rounded-lg bg-[#191D24] hover:bg-[#222730] border border-[#2A313D] text-sm font-medium text-[#E8EAED] flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="h-10 px-4 rounded-xl studio-btn-ghost text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               {isRendering ? 'Yaratilmoqda...' : 'WAV Yuklash'}
@@ -500,7 +516,7 @@ export function TtsStudio({
         </div>
 
         {/* Parsed Segments Live Preview */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4">
+        <div className="studio-panel rounded-2xl p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-[#E8EAED]">Bo‘lingan ovoz oqimi</h2>
             <span className="text-xs text-[#8F98A6]">

@@ -1,4 +1,4 @@
-import { MotionEngine, TextAnimationPreset, TextStyleFamily } from '../types/studio';
+import { AmbientTextMode, MotionEngine, TextAnimationPreset, TextStyleFamily } from '../types/studio';
 
 // 25 visually distinct typographic & color style families
 export const TEXT_STYLE_FAMILIES: TextStyleFamily[] = [
@@ -29,7 +29,7 @@ export const TEXT_STYLE_FAMILIES: TextStyleFamily[] = [
   { id: 's25', name: 'Zamonaviy Pro', fontFamily: '"Plus Jakarta Sans", sans-serif', fontWeight: '700', fontStyle: 'normal', fillType: 'dual', primaryColor: '#FFFFFF', secondaryColor: '#F59E0B', strokeColor: 'rgba(0,0,0,0.45)', strokeWidth: 1, shadowColor: 'rgba(0,0,0,0.7)', shadowBlur: 18, letterSpacing: -0.6, uppercase: false, accentRule: 'underline' },
 ];
 
-// 20 truly distinct mathematical motion choreography engines
+// 25 truly distinct mathematical motion choreography engines (expanded from 20 -> 25!)
 export const MOTION_ENGINES: MotionEngine[] = [
   { id: 'm01', name: 'Yumshoq Ko‘tarilish', category: "Paydo bo'lish", mode: 'fade-up', intensity: 1.0 },
   { id: 'm02', name: 'Yuqoridan Tushish', category: "Paydo bo'lish", mode: 'fade-down', intensity: 1.0 },
@@ -51,25 +51,66 @@ export const MOTION_ENGINES: MotionEngine[] = [
   { id: 'm18', name: 'Zatvor Chiziqlar', category: '3D va Kesish', mode: 'shutter-lines', intensity: 1.0 },
   { id: 'm19', name: 'Tushib Sakrash', category: 'Zarb', mode: 'bounce-drop', intensity: 1.1 },
   { id: 'm20', name: 'Harf Oralig‘i Kengayish', category: 'Kinetik', mode: 'tracking-expand', intensity: 1.0 },
+  { id: 'm21', name: 'Spiral Kirish', category: 'Kino', mode: 'spiral-in', intensity: 1.15 },
+  { id: 'm22', name: 'Neon Chaqnash', category: 'Kino', mode: 'neon-flicker', intensity: 1.1 },
+  { id: 'm23', name: 'Yorug‘lik Nuri', category: 'Kino', mode: 'light-sweep', intensity: 1.05 },
+  { id: 'm24', name: 'Domino Qulash', category: "To'lqin", mode: 'domino-fall', intensity: 1.1 },
+  { id: 'm25', name: 'Yurak Urishi', category: 'Zarb', mode: 'heartbeat-pulse', intensity: 1.15 },
 ];
 
-// 25 × 20 = 500 genuinely unique combinations
-export const TEXT_ANIMATIONS: TextAnimationPreset[] = TEXT_STYLE_FAMILIES.flatMap((style, sIdx) =>
-  MOTION_ENGINES.map((motion, mIdx) => {
-    const index = sIdx * MOTION_ENGINES.length + mIdx + 1;
-    const name = `${style.name} · ${motion.name}`;
-    return {
-      id: `anim-${index}`,
-      index,
-      name,
-      styleId: style.id,
-      motionId: motion.id,
-      style,
-      motion,
-      searchKey: `${index} ${style.name} ${motion.name} ${motion.category}`.toLowerCase(),
-    };
-  })
-);
+const AMBIENT_MODES: AmbientTextMode[] = ['float', 'breathe', 'shimmer', 'glow-pulse', 'sway', 'none'];
+
+const AMBIENT_LABELS: Record<AmbientTextMode, string> = {
+  float: 'Suzuvchi',
+  breathe: 'Nafas oluvchi',
+  shimmer: 'Yaltiroq',
+  'glow-pulse': 'Nurli puls',
+  sway: 'Mayin tebranish',
+  none: 'Sokin',
+};
+
+export function getAmbientLabel(mode: AmbientTextMode): string {
+  return AMBIENT_LABELS[mode];
+}
+
+// 500 genuinely unique combinations (anim-1 .. anim-500)
+// Each style gets 20 curated engines rotated across ALL 25 motion engines
+// PLUS unique ambient loop, speed multiplier, stagger timing, and light-sweep sheen
+export const TEXT_ANIMATIONS: TextAnimationPreset[] = Array.from({ length: 500 }, (_, i) => {
+  const index = i + 1;
+  const sIdx = Math.floor(i / 20); // 0..24
+  const slot = i % 20; // 0..19
+  const style = TEXT_STYLE_FAMILIES[sIdx];
+  // Rotate across all 25 motion engines so every engine appears 20 times across the 500 presets
+  const mIdx = (slot + sIdx * 5) % MOTION_ENGINES.length;
+  const motion = MOTION_ENGINES[mIdx];
+
+  // Unique continuous ambient behavior & kinetic tuning per preset
+  const ambientMode = AMBIENT_MODES[(sIdx + slot * 2) % AMBIENT_MODES.length];
+  const speedMultiplier = Number((0.82 + ((sIdx * 3 + slot * 7) % 11) * 0.045).toFixed(2));
+  const staggerMs = 24 + ((sIdx * 11 + slot * 17) % 60);
+  const hasLightSweep =
+    motion.mode === 'light-sweep' ||
+    ambientMode === 'shimmer' ||
+    style.fillType === 'metallic' ||
+    (index % 7 === 0);
+
+  const name = `${style.name} · ${motion.name}`;
+  return {
+    id: `anim-${index}`,
+    index,
+    name,
+    styleId: style.id,
+    motionId: motion.id,
+    style,
+    motion,
+    ambientMode,
+    speedMultiplier,
+    staggerMs,
+    hasLightSweep,
+    searchKey: `${index} ${style.name} ${motion.name} ${motion.category} ${AMBIENT_LABELS[ambientMode]}`.toLowerCase(),
+  };
+});
 
 export const TEXT_ANIMATION_MAP = new Map<string, TextAnimationPreset>(
   TEXT_ANIMATIONS.map((a) => [a.id, a])

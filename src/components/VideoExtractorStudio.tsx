@@ -188,7 +188,7 @@ export function VideoExtractorStudio({
             const file = e.dataTransfer.files?.[0];
             if (file) handleVideoSelected(file);
           }}
-          className="bg-[#12151A] border border-dashed border-[#343B48] hover:border-[#F59E0B] rounded-xl p-6 transition-colors text-center"
+          className="studio-panel border-dashed border-white/20 hover:border-[#F59E0B] rounded-2xl p-8 transition-colors text-center"
         >
           <input
             ref={fileInputRef}
@@ -211,7 +211,7 @@ export function VideoExtractorStudio({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-4 h-10 px-5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] font-semibold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+            className="mt-4 h-10 px-5 rounded-xl studio-btn-primary font-semibold text-sm inline-flex items-center gap-2 whitespace-nowrap"
           >
             <Upload className="w-4 h-4" />
             {isExtracting ? 'Audio ajratilmoqda...' : 'Video tanlash'}
@@ -227,7 +227,7 @@ export function VideoExtractorStudio({
         {/* Video Preview & Extracted Track */}
         {(videoUrl || extractedBuffer) && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-            <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4 flex flex-col">
+            <div className="studio-panel rounded-2xl p-4 flex flex-col">
               <div className="text-xs font-semibold text-[#C9D1DC] mb-2 truncate">
                 Video manba: {videoName}
               </div>
@@ -240,7 +240,7 @@ export function VideoExtractorStudio({
               )}
             </div>
 
-            <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4 flex flex-col justify-between">
+            <div className="studio-panel rounded-2xl p-4 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-semibold text-[#C9D1DC]">Ajratilgan Audio To‘lqini</span>
@@ -268,7 +268,7 @@ export function VideoExtractorStudio({
                   <button
                     type="button"
                     onClick={playWithSelectedFilter}
-                    className="h-9 px-4 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap"
+                    className="h-9 px-4 rounded-xl studio-btn-primary font-semibold text-xs flex items-center gap-1.5 whitespace-nowrap"
                   >
                     {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
                     {isPlaying ? 'To‘xtatish' : 'Filtr bilan tinglash'}
@@ -314,7 +314,7 @@ export function VideoExtractorStudio({
       </div>
 
       {/* Right: 50 Crystal Filters Picker */}
-      <aside className="bg-[#12151A] border border-[#222730] rounded-xl flex flex-col max-h-[calc(100vh-120px)] xl:sticky xl:top-20">
+      <aside className="studio-panel rounded-2xl flex flex-col max-h-[calc(100vh-120px)] xl:sticky xl:top-20">
         <div className="p-4 border-b border-[#222730]">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-[#F3F4F6]">50 ta Tiniq Filtr</h2>

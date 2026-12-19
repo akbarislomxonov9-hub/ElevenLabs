@@ -607,7 +607,7 @@ export function AudioEditorStudio({
         </div>
 
         {/* Timeline Box */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4">
+        <div className="studio-panel rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2 text-xs">
               <span className="font-semibold text-[#F3F4F6] truncate max-w-[200px]">
@@ -691,7 +691,7 @@ export function AudioEditorStudio({
                 <button
                   type="button"
                   onClick={() => startPlayback(playheadSec)}
-                  className="h-10 px-5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] font-semibold text-sm flex items-center gap-2 whitespace-nowrap shrink-0"
+                  className="h-10 px-5 rounded-xl studio-btn-primary font-semibold text-sm flex items-center gap-2 whitespace-nowrap shrink-0"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   Ijro etish
@@ -760,10 +760,10 @@ export function AudioEditorStudio({
           </div>
         </div>
 
-        {/* Live Frequency Spectrum Analyzer */}
-        <div className="bg-[#12151A] border border-[#222730] rounded-xl p-4">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-xs font-semibold text-[#C9D1DC]">Jonli Chastota Spektri</h2>
+        {/* Live Frequency Spectrum Analyzer + Quick Master Strip */}
+        <div className="studio-panel rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold text-[#C9D1DC]">Tezkor Master Filtrlar</h2>
             <button
               type="button"
               onClick={() => executeToolAction(AUDIO_TOOLS.find((t) => t.id === 't-reset-all')!)}
@@ -773,17 +773,45 @@ export function AudioEditorStudio({
               Nollash
             </button>
           </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {[
+              'radio-fm',
+              'radio-podcast',
+              'cinema-trailer',
+              'vocal-crystal',
+              'warm-tube',
+              'acoustic-hall',
+            ].map((id) => {
+              const preset = AUDIO_FILTERS.find((f) => f.id === id);
+              if (!preset) return null;
+              const isAct = activeFilterId === preset.id && !bypassFx;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyFilter(preset)}
+                  className={`studio-sheen h-10 px-3 rounded-xl text-xs font-semibold border transition-all truncate ${
+                    isAct
+                      ? 'bg-[#F59E0B]/18 border-[#F59E0B]/70 text-[#FCD34D] shadow-[0_0_20px_-6px_rgba(245,158,11,0.7)]'
+                      : 'bg-white/[0.035] border-white/[0.08] text-[#CFD6E0] hover:border-white/20 hover:text-white'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
           <canvas
             ref={spectrumCanvasRef}
             width={860}
             height={76}
-            className="w-full h-[76px] rounded-lg border border-[#1E242E] block"
+            className="w-full h-[76px] rounded-xl border border-white/[0.07] block"
           />
         </div>
       </div>
 
       {/* Right Column: 100 Tools & 50 Crystal Filters */}
-      <aside className="bg-[#12151A] border border-[#222730] rounded-xl flex flex-col max-h-[calc(100vh-116px)] xl:sticky xl:top-20">
+      <aside className="studio-panel rounded-2xl flex flex-col max-h-[calc(100vh-116px)] xl:sticky xl:top-20">
         {/* Segmented Switcher */}
         <div className="p-3 border-b border-[#222730] grid grid-cols-2 gap-1.5 bg-[#0F1216] rounded-t-xl">
           <button
@@ -822,7 +850,7 @@ export function AudioEditorStudio({
                   value={toolSearch}
                   onChange={(e) => setToolSearch(e.target.value)}
                   placeholder="Vosita qidirish (EQ, Echo, Split...)"
-                  className="w-full h-9 pl-9 pr-3 bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg text-xs text-[#E8EAED] placeholder:text-[#5F6878]"
+                  className="w-full h-9 pl-9 pr-3 studio-well rounded-xl focus:border-[#F59E0B] focus:outline-none text-xs text-[#E8EAED] placeholder:text-[#5F6878]"
                 />
               </div>
               <div className="flex gap-1 overflow-x-auto pb-1">
@@ -907,7 +935,7 @@ export function AudioEditorStudio({
                   value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)}
                   placeholder="Filtr qidirish (FM, Kino, Vokal...)"
-                  className="w-full h-9 pl-9 pr-3 bg-[#0D1014] border border-[#222730] focus:border-[#F59E0B] focus:outline-none rounded-lg text-xs text-[#E8EAED] placeholder:text-[#5F6878]"
+                  className="w-full h-9 pl-9 pr-3 studio-well rounded-xl focus:border-[#F59E0B] focus:outline-none text-xs text-[#E8EAED] placeholder:text-[#5F6878]"
                 />
               </div>
               <div className="flex gap-1 overflow-x-auto pb-1">

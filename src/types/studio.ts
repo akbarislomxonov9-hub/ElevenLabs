@@ -198,31 +198,46 @@ export interface TextStyleFamily {
   accentRule?: 'none' | 'underline' | 'frame' | 'bracket' | 'bars';
 }
 
+export type MotionMode =
+  | 'fade-up'
+  | 'fade-down'
+  | 'slide-left'
+  | 'slide-right'
+  | 'typewriter'
+  | 'zoom-punch'
+  | 'zoom-out-settle'
+  | 'elastic-pop'
+  | 'blur-focus'
+  | 'flip-x'
+  | 'flip-y'
+  | 'wave-chars'
+  | 'scatter-gather'
+  | 'curtain-split'
+  | 'glitch-slice'
+  | 'skew-drift'
+  | 'rotate-in'
+  | 'shutter-lines'
+  | 'bounce-drop'
+  | 'tracking-expand'
+  | 'spiral-in'
+  | 'neon-flicker'
+  | 'light-sweep'
+  | 'domino-fall'
+  | 'heartbeat-pulse';
+
+export type AmbientTextMode =
+  | 'none'
+  | 'float'
+  | 'breathe'
+  | 'shimmer'
+  | 'glow-pulse'
+  | 'sway';
+
 export interface MotionEngine {
   id: string;
   name: string;
-  category: 'Paydo bo\'lish' | 'Zarb' | 'To\'lqin' | '3D va Kesish' | 'Kinetik';
-  mode:
-    | 'fade-up'
-    | 'fade-down'
-    | 'slide-left'
-    | 'slide-right'
-    | 'typewriter'
-    | 'zoom-punch'
-    | 'zoom-out-settle'
-    | 'elastic-pop'
-    | 'blur-focus'
-    | 'flip-x'
-    | 'flip-y'
-    | 'wave-chars'
-    | 'scatter-gather'
-    | 'curtain-split'
-    | 'glitch-slice'
-    | 'skew-drift'
-    | 'rotate-in'
-    | 'shutter-lines'
-    | 'bounce-drop'
-    | 'tracking-expand';
+  category: "Paydo bo'lish" | 'Zarb' | "To'lqin" | '3D va Kesish' | 'Kinetik' | 'Kino';
+  mode: MotionMode;
   intensity: number;
 }
 
@@ -234,6 +249,10 @@ export interface TextAnimationPreset {
   motionId: string;
   style: TextStyleFamily;
   motion: MotionEngine;
+  ambientMode: AmbientTextMode;
+  speedMultiplier: number;
+  staggerMs: number;
+  hasLightSweep: boolean;
   searchKey: string;
 }
 
@@ -274,6 +293,7 @@ export interface TextLayer {
   opacity: number; // 0..1
   colorOverride?: string;
   textAnimationId: string;
+  animSpeed?: number; // 0.4..2.2 multiplier
   startSec: number; // 0..duration
   endSec?: number; // undefined = till end of slide
   textAlign?: 'left' | 'center' | 'right';

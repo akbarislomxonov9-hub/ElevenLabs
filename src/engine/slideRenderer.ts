@@ -393,12 +393,14 @@ export function drawAnimatedText(
     colorOverride?: string;
     selected?: boolean;
     hideWhileEditing?: boolean;
+    animSpeed?: number;
   }
 ) {
   if (options?.hideWhileEditing) return;
 
   const { style, motion } = preset;
-  const enterDur = Math.min(0.95, Math.max(0.35, slideDuration * 0.3));
+  const effSpeed = Math.max(0.35, Math.min(2.5, (preset.speedMultiplier || 1) * (options?.animSpeed || 1)));
+  const enterDur = Math.min(1.15, Math.max(0.28, (slideDuration * 0.3) / effSpeed));
   const rawEnter = Math.max(0, Math.min(1, timeInSlide / enterDur));
   const enter = easeOutCubic(rawEnter);
   const exitDur = Math.min(0.4, slideDuration * 0.14);
@@ -509,8 +511,55 @@ export function drawAnimatedText(
     case 'shutter-lines':
       alpha *= Math.min(1, rawEnter * 2);
       break;
+    case 'spiral-in':
+      alpha *= Math.min(1, rawEnter * 2.2);
+      rot += (1 - enter) * Math.PI * 1.15;
+      scaleX = 0.25 + enter * 0.75;
+      scaleY = scaleX;
+      break;
+    case 'neon-flicker': {
+      // Realistic ignition flicker pattern followed by steady luminous glow
+      if (rawEnter < 0.92) {
+        const flick = Math.sin(timeInSlide * 58) * Math.cos(timeInSlide * 37);
+        alpha *= flick > -0.25 ? 0.98 : 0.18;
+      } else {
+        alpha *= 0.94 + Math.sin(timeInSlide * 6) * 0.06;
+      }
+      break;
+    }
+    case 'light-sweep':
+      alpha *= Math.min(1, rawEnter * 1.7);
+      ty = (1 - enter) * fontSize * 0.32;
+      break;
+    case 'domino-fall':
+      alpha *= Math.min(1, rawEnter * 2.1);
+      break;
+    case 'heartbeat-pulse': {
+      alpha *= enter;
+      const cycle = (timeInSlide * 1.25) % 1;
+      const beat1 = Math.exp(-Math.pow((cycle - 0.16) / 0.075, 2)) * 0.16;
+      const beat2 = Math.exp(-Math.pow((cycle - 0.34) / 0.085, 2)) * 0.11;
+      scaleX = 0.85 + enter * 0.15 + beat1 + beat2;
+      scaleY = scaleX;
+      break;
+    }
     default:
       alpha *= enter;
+  }
+
+  // Continuous living ambient motion per preset (subtle after settle)
+  const settleAmt = Math.min(1, rawEnter * 1.4);
+  let glowBoost = 0;
+  if (preset.ambientMode === 'float') {
+    ty += Math.sin(timeInSlide * 2.6 + preset.index * 0.3) * fontSize * 0.1 * settleAmt;
+  } else if (preset.ambientMode === 'breathe') {
+    const br = Math.sin(timeInSlide * 2.3 + preset.index * 0.2) * 0.038 * settleAmt;
+    scaleX *= 1 + br;
+    scaleY *= 1 + br;
+  } else if (preset.ambientMode === 'sway') {
+    rot += Math.sin(timeInSlide * 2.1 + preset.index * 0.4) * 0.032 * settleAmt;
+  } else if (preset.ambientMode === 'glow-pulse') {
+    glowBoost = (0.5 + 0.5 * Math.sin(timeInSlide * 4.2 + preset.index * 0.25)) * 18;
   }
 
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -600,43 +649,78 @@ export function drawAnimatedText(
     ctx.fillStyle = style.primaryColor;
   }
 
-  if (style.shadowColor && style.shadowBlur) {
-    ctx.shadowColor = style.shadowColor;
-    ctx.shadowBlur = style.shadowBlur;
+  if (style.shadowColor && (style.shadowBlur || glowBoost > 0)) {
+    ctx.shadowColor = style.fillType === 'neon' || glowBoost > 0 ? style.secondaryColor : style.shadowColor;
+    ctx.shadowBlur = (style.shadowBlur || 0) + glowBoost;
     ctx.shadowOffsetY = style.fillType === 'neon' ? 0 : 4;
   }
 
+  const useCharEngine =
+    motion.mode === 'wave-chars' ||
+    motion.mode === 'scatter-gather' ||
+    motion.mode === 'spiral-in' ||
+    motion.mode === 'domino-fall' ||
+    trackingBonus > 0.5;
+
   lines.forEach((line, lIdx) => {
     const ly = -totalH / 2 + lineH * (lIdx + 0.5);
-    if (motion.mode === 'wave-chars' || motion.mode === 'scatter-gather' || trackingBonus > 0.5) {
+    if (useCharEngine) {
       const chars = [...line];
       const step = fontSize * 0.58 + style.letterSpacing + trackingBonus;
       const startX = -((chars.length - 1) * step) / 2;
+      const staggerSec = (preset.staggerMs || 40) / 1000;
       chars.forEach((ch, cIdx) => {
+        const charDelay = cIdx * staggerSec * 0.7;
+        const cRaw = Math.max(0, Math.min(1, (timeInSlide - charDelay) / Math.max(0.2, enterDur * 0.85)));
+        const cEase = easeOutCubic(cRaw);
         let cx = startX + cIdx * step;
         let cy = ly;
+        let charRot = 0;
+
         if (motion.mode === 'wave-chars') {
-          cy += Math.sin(timeInSlide * 6 + cIdx * 0.65) * (fontSize * 0.14) * (0.4 + 0.6 * (1 - enter));
+          cy += Math.sin(timeInSlide * 6.2 + cIdx * 0.65) * (fontSize * 0.16) * (0.35 + 0.65 * (1 - enter));
         } else if (motion.mode === 'scatter-gather') {
           const seed = Math.sin((cIdx + 1) * 19.3 + lIdx * 7.1);
           const seed2 = Math.cos((cIdx + 1) * 13.7 + lIdx * 5.9);
-          cx += seed * w * 0.18 * (1 - enter);
-          cy += seed2 * fontSize * 2.2 * (1 - enter);
+          cx += seed * w * 0.2 * (1 - cEase);
+          cy += seed2 * fontSize * 2.2 * (1 - cEase);
+          charRot = seed * 0.8 * (1 - cEase);
+        } else if (motion.mode === 'spiral-in') {
+          const angle = (1 - cEase) * Math.PI * 2 + cIdx * 0.35;
+          const radius = (1 - cEase) * fontSize * 1.45;
+          cx += Math.cos(angle) * radius;
+          cy += Math.sin(angle) * radius;
+          charRot = (1 - cEase) * 1.1;
+        } else if (motion.mode === 'domino-fall') {
+          cy -= (1 - cEase) * fontSize * 1.2;
+          charRot = (1 - cEase) * (cIdx % 2 === 0 ? -0.58 : 0.58);
         }
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (charRot !== 0) ctx.rotate(charRot);
         if (style.strokeColor && (style.fillType === 'outline' || style.fillType === 'dual')) {
           ctx.lineWidth = style.strokeWidth ?? 2;
           ctx.strokeStyle = style.strokeColor;
-          ctx.strokeText(ch, cx, cy);
+          ctx.strokeText(ch, 0, 0);
         }
-        ctx.fillText(ch, cx, cy);
+        ctx.fillText(ch, 0, 0);
+        ctx.restore();
       });
     } else {
-      if (motion.mode === 'glitch-slice' && rawEnter < 0.78) {
+      if (motion.mode === 'glitch-slice' && rawEnter < 0.82) {
         ctx.save();
-        ctx.fillStyle = 'rgba(239,68,68,0.65)';
-        ctx.fillText(line, -6 * (1 - rawEnter), ly);
-        ctx.fillStyle = 'rgba(56,189,248,0.65)';
-        ctx.fillText(line, 6 * (1 - rawEnter), ly);
+        ctx.fillStyle = 'rgba(239,68,68,0.68)';
+        ctx.fillText(line, -7 * (1 - rawEnter), ly);
+        ctx.fillStyle = 'rgba(56,189,248,0.68)';
+        ctx.fillText(line, 7 * (1 - rawEnter), ly);
+        ctx.restore();
+      }
+      if (motion.mode === 'neon-flicker') {
+        ctx.save();
+        ctx.shadowColor = style.secondaryColor || '#F59E0B';
+        ctx.shadowBlur = 22 + Math.sin(timeInSlide * 18) * 6;
+        ctx.fillText(line, 0, ly);
         ctx.restore();
       }
       if (style.strokeColor && (style.fillType === 'outline' || style.fillType === 'dual')) {
@@ -645,6 +729,22 @@ export function drawAnimatedText(
         ctx.strokeText(line, 0, ly);
       }
       ctx.fillText(line, 0, ly);
+    }
+
+    // Specular light-sweep sheen ribbon across text
+    if ((preset.hasLightSweep || motion.mode === 'light-sweep') && rawEnter > 0.25) {
+      const sweepPhase = ((timeInSlide * 0.72 + preset.index * 0.13) % 1.45) - 0.22;
+      const sweepX = -maxLineW * 0.65 + sweepPhase * (maxLineW * 1.3);
+      ctx.save();
+      ctx.shadowBlur = 0;
+      const beamGrad = ctx.createLinearGradient(sweepX - fontSize * 0.9, 0, sweepX + fontSize * 0.9, 0);
+      beamGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      beamGrad.addColorStop(0.5, 'rgba(255,255,255,0.62)');
+      beamGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = beamGrad;
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillRect(-maxLineW / 2 - fontSize * 0.4, ly - lineH * 0.6, maxLineW + fontSize * 0.8, lineH * 1.2);
+      ctx.restore();
     }
   });
 
@@ -862,6 +962,7 @@ export function renderSlideFrame(
         colorOverride: layer.colorOverride,
         selected: isSel,
         hideWhileEditing: isEditing,
+        animSpeed: layer.animSpeed,
       }
     );
   });
@@ -887,6 +988,58 @@ export function renderSlideFrame(
   }
 
   ctx.restore();
+}
+
+/**
+ * Renders a crisp, isolated real-engine live preview frame for any of the 500 text animations.
+ * Reuses the exact same drawAnimatedText math as the main video stage & MP4 exporter.
+ */
+export function renderTextAnimationPreviewFrame(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  preset: TextAnimationPreset,
+  timeSec: number,
+  sampleText: string,
+  animSpeed = 1
+) {
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle dark studio gradient backdrop tinted softly with the preset's accent color
+  const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 6, w * 0.5, h * 0.5, w * 0.72);
+  bg.addColorStop(0, 'rgba(30, 35, 48, 0.98)');
+  bg.addColorStop(1, 'rgba(8, 10, 14, 1)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle moving accent glow halo matching preset secondary color
+  ctx.save();
+  ctx.globalAlpha = 0.14 + Math.sin(timeSec * 2.2) * 0.05;
+  ctx.fillStyle = preset.style.secondaryColor || '#F59E0B';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h * 0.52, w * 0.36, h * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Faint horizontal framing grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.5);
+  ctx.lineTo(w, h * 0.5);
+  ctx.moveTo(w * 0.5, 0);
+  ctx.lineTo(w * 0.5, h);
+  ctx.stroke();
+
+  const cycleDur = 2.8;
+  const localT = timeSec % cycleDur;
+  const cleanSample = (sampleText.trim() || 'Sado Studio').split('\n')[0].slice(0, 22);
+  const fontSize = Math.max(18, Math.min(34, Math.round(h * 0.29 * (cleanSample.length > 14 ? 0.76 : 1))));
+
+  drawAnimatedText(ctx, cleanSample, '', w / 2, h / 2, w, fontSize, preset, localT, cycleDur, {
+    opacity: 1,
+    animSpeed,
+  });
 }
 
 export interface ExportVideoOptions {
